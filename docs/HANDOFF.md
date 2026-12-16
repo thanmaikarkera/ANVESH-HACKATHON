@@ -1,0 +1,3 @@
+# HC-00 — Initial coordination handoff
+Date: 2026-12-16. Status: proposed; no repository initialization or application verification yet.
+User-described first layer: name/location onboarding, emissions and climate-positive action logging, daily summaries and AI advice. User wants parallel frontend/backend work with GitHub integration and a ZIP backup. Proposed stack and contract are not yet approved. No product brand or UI direction approved. Next: create private repo, commit kit as baseline, grant scoped collaborator/app access, implement backend and frontend on separate branches, test integration. Official statement, deadline, judging criteria and shared journal URL are pending. No code/test claims.
