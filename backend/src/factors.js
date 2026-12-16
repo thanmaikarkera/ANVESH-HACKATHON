@@ -1,88 +1,147 @@
-// Emission factor catalog (shared/api-contract.md "Factor").
+// Versioned emission factor catalog.
 //
-// kind:
-//   "emitted" - activity that emits CO2e (counts toward the footprint)
-//   "avoided" - emissions avoided versus a documented baseline. NOT a removal
-//               and never subtracted from emitted totals.
-//   "removed" - carbon removal the user reports from a certificate
-//               (self-reported, not verified by ANVESH)
+// Source of truth: backend/catalog/factors.json and backend/catalog/sources.json.
+// Derived factors (recipes, avoided-emission differences) are recomputed at load
+// time from the CURRENT versions of the factors they depend on, so a dataset update
+// automatically flows into them. Saved activities keep their own snapshot, so
+// historical records never change silently.
 //
-// status:
-//   "documented"   - value taken from the cited source
-//   "illustrative" - rough demo estimate, explicitly labeled; not from a dataset
-//
-// All values are kg CO2e per unit.
+// kind: "emitted" | "avoided" | "removed"
+// provenance: verified_primary | secondary | illustrative | derived | definition | user_reported
+// geographyStatus: local | national | international_proxy | global_average
 
-const DESNZ_2025 = {
-  source: 'UK DESNZ/DEFRA GHG Conversion Factors 2025 (values as reproduced by greencalculus.com; check against the official spreadsheet before final demo)',
-  sourceUrl: 'https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2025',
-  geography: 'United Kingdom',
-  year: 2025,
-  methodology: 'DESNZ conversion factors, AR5 GWP100',
-};
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const CEA_V20 = {
-  source: 'Central Electricity Authority (India), CO2 Baseline Database for the Indian Power Sector v20.0: weighted average 0.727 tCO2/MWh for FY2023-24',
-  sourceUrl: 'https://cea.nic.in/cdm-co2-baseline-database/',
-  geography: 'India',
-  year: 2024,
-  methodology: 'CEA weighted average grid emission factor (CO2 only), adjusted for renewables',
-};
+const here = path.dirname(fileURLToPath(import.meta.url));
+const CATALOG_DIR = path.resolve(here, '../catalog');
 
-const ILLUSTRATIVE = {
-  source: 'Illustrative demo estimate (not from an authoritative dataset)',
-  sourceUrl: null,
-  geography: 'Generic',
-  year: null,
-  methodology: 'Rounded rough estimate for demo purposes only',
-};
+const round6 = (n) => Math.round(n * 1e6) / 1e6;
 
-const GRID_INDIA = 0.727; // kg CO2 per kWh
-const CAR_PETROL = 0.16272; // kg CO2e per vehicle-km
-const BUS = 0.10385; // kg CO2e per passenger-km
+export function loadCatalog(dir = CATALOG_DIR) {
+  const { catalogVersion, factors: raw } = JSON.parse(fs.readFileSync(path.join(dir, 'factors.json'), 'utf8'));
+  const { sources } = JSON.parse(fs.readFileSync(path.join(dir, 'sources.json'), 'utf8'));
+  const sourceById = new Map(sources.map((s) => [s.id, s]));
 
-const UK_NOTE = 'UK average factor used as a proxy; Indian vehicle and occupancy mix may differ.';
+  const all = raw.map((f) => ({ ...f }));
+  const current = new Map();
+  for (const f of all) if (f.status === 'current') {
+    if (current.has(f.id)) throw new Error(`Duplicate current factor ${f.id}`);
+    current.set(f.id, f);
+  }
 
-function f(id, kind, category, label, unit, kgPerUnit, status, meta, assumptions) {
-  return { id, label, category, kind, unit, kgPerUnit, status, ...meta, assumptions };
+  // Resolve derived values from current versions.
+  const resolving = new Set();
+  function resolve(f) {
+    if (typeof f.value === 'number') return f.value;
+    if (resolving.has(f.id)) throw new Error(`Circular derived factor ${f.id}`);
+    resolving.add(f.id);
+    const d = f.derived;
+    const dep = (id) => {
+      const x = current.get(id);
+      if (!x) throw new Error(`${f.id} depends on missing factor ${id}`);
+      resolve(x);
+      return x;
+    };
+    if (d?.type === 'recipe') {
+      const parts = Object.entries(d.components).map(([id, kg]) => {
+        const x = dep(id);
+        return { factorId: id, factorVersion: x.version, kg, kgPerKg: x.value, kgCO2e: round6(kg * x.value) };
+      });
+      f.value = round6(parts.reduce((s, p) => s + p.kgCO2e, 0));
+      f.derivedFrom = parts;
+    } else if (d?.type === 'difference') {
+      const b = dep(d.baseline);
+      const a = d.alternative ? dep(d.alternative) : null;
+      const occ = d.baselineOccupancy || 1;
+      f.value = round6(b.value / occ - (a ? a.value : 0));
+      f.derivedFrom = [
+        { role: 'baseline', factorId: b.id, factorVersion: b.version, value: b.value, basis: b.basis, occupancy: occ },
+        ...(a ? [{ role: 'alternative', factorId: a.id, factorVersion: a.version, value: a.value, basis: a.basis }] : []),
+      ];
+      const bases = new Set([b.gasBasis, a?.gasBasis].filter(Boolean));
+      f.gasBasis = bases.size === 1 ? [...bases][0] : 'mixed';
+      f.datasetId = b.datasetId;
+      f.version = `derived(${b.id}@${b.version}${a ? `,${a.id}@${a.version}` : ''})`;
+    } else {
+      throw new Error(`Factor ${f.id}@${f.version} has no value`);
+    }
+    resolving.delete(f.id);
+    return f.value;
+  }
+  for (const f of all) if (f.status === 'current' || typeof f.value === 'number') resolve(f);
+
+  const decorate = (f) => {
+    const s = f.datasetId ? sourceById.get(f.datasetId) : null;
+    return Object.freeze({
+      // v0.1 contract fields
+      id: f.id,
+      label: f.label,
+      category: f.category,
+      kind: f.kind,
+      unit: f.unit,
+      kgPerUnit: f.value,
+      source: s ? `${s.organization}: ${s.name}` : f.provenance === 'definition' ? 'Definition (zero direct emissions)' : f.provenance === 'user_reported' ? 'User-reported certificate quantity' : 'Illustrative estimate (no authoritative source)',
+      assumptions: f.assumptions,
+      // v0.2 provenance fields
+      version: f.version,
+      factorStatus: f.status,
+      enabled: f.enabled !== false,
+      value: f.value,
+      basis: f.basis,
+      gasBasis: f.gasBasis,
+      datasetId: f.datasetId ?? null,
+      datasetName: s?.name ?? null,
+      organization: s?.organization ?? null,
+      sourceUrl: s?.url ?? null,
+      documentUrl: s?.documentUrl ?? null,
+      datasetVersion: s?.version ?? null,
+      publicationYear: s?.publicationYear ?? null,
+      geography: s?.geography ?? 'n/a',
+      geographyStatus: f.geographyStatus,
+      reference: f.reference,
+      methodology: f.methodology,
+      systemBoundary: f.systemBoundary,
+      provenance: f.provenance,
+      ageNote: f.ageNote ?? null,
+      retrievedAt: f.retrievedAt ?? null,
+      supersededBy: f.supersededBy ?? null,
+      derivedFrom: f.derivedFrom ?? null,
+      // backward-compatible alias used by v0.1 responses
+      status: f.provenance === 'illustrative' ? 'illustrative' : 'documented',
+    });
+  };
+
+  const allDecorated = all.map(decorate);
+  const currentDecorated = allDecorated.filter((f) => f.factorStatus === 'current');
+  const byKey = new Map(allDecorated.map((f) => [`${f.id}@${f.version}`, f]));
+  const byId = new Map(currentDecorated.map((f) => [f.id, f]));
+  return { catalogVersion, sources, all: allDecorated, current: currentDecorated, byId, byKey, sourceById };
 }
 
-export const FACTORS = [
-  // ---- Emitted: transport ----
-  f('car_petrol_km', 'emitted', 'transport', 'Car (petrol)', 'km', CAR_PETROL, 'documented', DESNZ_2025, `Per vehicle-km, average-size petrol car. ${UK_NOTE}`),
-  f('car_diesel_km', 'emitted', 'transport', 'Car (diesel)', 'km', 0.17304, 'documented', DESNZ_2025, `Per vehicle-km, average-size diesel car. ${UK_NOTE}`),
-  f('motorbike_km', 'emitted', 'transport', 'Motorbike / scooter', 'km', 0.11367, 'documented', DESNZ_2025, `Per vehicle-km, average motorbike. ${UK_NOTE}`),
-  f('bus_km', 'emitted', 'transport', 'Bus', 'km', BUS, 'documented', DESNZ_2025, `Per passenger-km, average local bus. ${UK_NOTE}`),
-  f('rail_km', 'emitted', 'transport', 'Train', 'km', 0.03546, 'documented', DESNZ_2025, `Per passenger-km, UK national rail average. ${UK_NOTE}`),
-  f('metro_km', 'emitted', 'transport', 'Metro', 'km', 0.0278, 'documented', DESNZ_2025, `Per passenger-km, London Underground average. ${UK_NOTE}`),
-  f('flight_domestic_km', 'emitted', 'transport', 'Domestic flight', 'km', 0.229, 'documented', DESNZ_2025, `Per passenger-km, includes radiative forcing uplift. ${UK_NOTE}`),
+let catalog = loadCatalog();
 
-  // ---- Emitted: energy ----
-  f('electricity_kwh', 'emitted', 'energy', 'Grid electricity (India)', 'kWh', GRID_INDIA, 'documented', CEA_V20, 'India national grid average; CO2 only; state grids differ.'),
-  f('lpg_kg', 'emitted', 'energy', 'LPG cooking gas', 'kg', 2.94, 'illustrative', ILLUSTRATIVE, 'Close to published LPG combustion factors (~2.9-3.0 kg CO2e/kg) but not yet checked against a cited table.'),
+export function getCatalog() {
+  return catalog;
+}
 
-  // ---- Emitted: food (per meal) ----
-  f('meal_meat_heavy', 'emitted', 'food', 'Meat-heavy meal', 'meal', 3.5, 'illustrative', ILLUSTRATIVE, 'Rough per-meal estimate; real values vary widely by ingredients and sourcing.'),
-  f('meal_vegetarian', 'emitted', 'food', 'Vegetarian meal', 'meal', 1.0, 'illustrative', ILLUSTRATIVE, 'Rough per-meal estimate; dairy-heavy meals can be higher.'),
-  f('meal_vegan', 'emitted', 'food', 'Vegan meal', 'meal', 0.6, 'illustrative', ILLUSTRATIVE, 'Rough per-meal estimate.'),
-
-  // ---- Avoided (relative to a documented baseline) ----
-  f('avoided_walk_cycle_vs_car_km', 'avoided', 'transport', 'Walked or cycled instead of driving', 'km', CAR_PETROL, 'documented', DESNZ_2025, 'Baseline: the same distance in an average petrol car (0.16272 kg/km). Hypothetical saving, not a removal.'),
-  f('avoided_bus_vs_car_km', 'avoided', 'transport', 'Took the bus instead of driving', 'km', Math.round((CAR_PETROL - BUS) * 100000) / 100000, 'documented', DESNZ_2025, 'Baseline: petrol car minus bus per km. Log the bus trip itself as an emitted activity too. Hypothetical saving, not a removal.'),
-  f('avoided_solar_kwh', 'avoided', 'energy', 'Used rooftop solar instead of grid power', 'kWh', GRID_INDIA, 'documented', CEA_V20, 'Baseline: India grid average per kWh. Hypothetical saving, not a removal.'),
-
-  // ---- Removed (self-reported) ----
-  f('removal_certificate_kg', 'removed', 'removal', 'Carbon removal from a certificate', 'kg CO2', 1, 'documented', {
-    source: 'User-reported quantity stated on a carbon removal certificate',
-    sourceUrl: null,
-    geography: 'n/a',
-    year: null,
-    methodology: '1 kg reported = 1 kg logged; no conversion',
-  }, 'Self-reported. ANVESH does not verify certificates or their permanence.'),
-];
-
-const byId = new Map(FACTORS.map((x) => [x.id, x]));
+// Test hook.
+export function reloadCatalog(dir) {
+  catalog = loadCatalog(dir);
+  return catalog;
+}
 
 export function getFactor(id) {
-  return byId.get(id);
+  const f = catalog.byId.get(id);
+  return f && f.enabled ? f : undefined;
+}
+
+export function getFactorVersion(id, version) {
+  return catalog.byKey.get(`${id}@${version}`);
+}
+
+// Kept for v0.1 compatibility: current, enabled factors.
+export function listFactors() {
+  return catalog.current.filter((f) => f.enabled);
 }

@@ -1,0 +1,327 @@
+{
+  "generatedAt": "2026-12-16T09:00:18.754Z",
+  "catalogVersion": "2026-12-16.1",
+  "tolerance": 0.0005,
+  "description": "Arithmetic validation cases. Expected values were calculated by hand from the source table value (quantity x factor) independently of the application code. These cases check that the API applies the documented factors correctly. They do NOT show that estimated emissions match real-world measured emissions.",
+  "passed": 15,
+  "total": 15,
+  "results": [
+    {
+      "id": "V01",
+      "type": "activity",
+      "factorId": "car_petrol_km",
+      "factorUsed": "car_petrol_km@v2 = 0.14 kg/km",
+      "source": "India GHG Program Road 2015, Sec 5.3.1 p.28 row 5 (with uplift)",
+      "input": "25 km",
+      "working": "25 x 0.140 = 3.5",
+      "expectedKg": 3.5,
+      "actualKg": 3.5,
+      "differenceKg": 0,
+      "pass": true,
+      "error": null
+    },
+    {
+      "id": "V02",
+      "type": "activity",
+      "factorId": "car_diesel_km",
+      "factorUsed": "car_diesel_km@v2 = 0.126 kg/km",
+      "source": "India GHG Program Road 2015, Sec 5.3.1 p.28 row 23 (with uplift)",
+      "input": "40 km",
+      "working": "40 x 0.126 = 5.04",
+      "expectedKg": 5.04,
+      "actualKg": 5.04,
+      "differenceKg": 0,
+      "pass": true,
+      "error": null
+    },
+    {
+      "id": "V03",
+      "type": "activity",
+      "factorId": "motorbike_km",
+      "factorUsed": "motorbike_km@v2 = 0.0319 kg/km",
+      "source": "India GHG Program Road 2015, Sec 5.1.1 p.24 row 4 (with uplift)",
+      "input": "18 km",
+      "working": "18 x 0.0319 = 0.5742",
+      "expectedKg": 0.5742,
+      "actualKg": 0.574,
+      "differenceKg": -0.0002,
+      "pass": true,
+      "error": null
+    },
+    {
+      "id": "V04",
+      "type": "activity",
+      "factorId": "scooter_km",
+      "factorUsed": "scooter_km@v1 = 0.0368 kg/km",
+      "source": "India GHG Program Road 2015, Sec 5.1.1 p.24 row 1 (with uplift)",
+      "input": "12 km",
+      "working": "12 x 0.0368 = 0.4416",
+      "expectedKg": 0.4416,
+      "actualKg": 0.442,
+      "differenceKg": 0.0004,
+      "pass": true,
+      "error": null
+    },
+    {
+      "id": "V05",
+      "type": "activity",
+      "factorId": "bus_km",
+      "factorUsed": "bus_km@v2 = 0.015161 kg/km",
+      "source": "India GHG Program Road 2015, Sec 5.4.1 p.30",
+      "input": "30 km",
+      "working": "30 x 0.015161 = 0.45483",
+      "expectedKg": 0.45483,
+      "actualKg": 0.455,
+      "differenceKg": 0.00017,
+      "pass": true,
+      "error": null
+    },
+    {
+      "id": "V06",
+      "type": "activity",
+      "factorId": "rail_km",
+      "factorUsed": "rail_km@v2 = 0.007976 kg/km",
+      "source": "India GHG Program Rail 2015, Exec Summary p.7 (suburban 2014-15)",
+      "input": "45 km",
+      "working": "45 x 0.007976 = 0.35892",
+      "expectedKg": 0.35892,
+      "actualKg": 0.359,
+      "differenceKg": 0.00008,
+      "pass": true,
+      "error": null
+    },
+    {
+      "id": "V07",
+      "type": "activity",
+      "factorId": "electricity_kwh",
+      "factorUsed": "electricity_kwh@v2 = 0.675 kg/kWh",
+      "source": "CEA CO2 Baseline Database v22.0, Table B p.28, FY2025-26 0.675 tCO2/MWh",
+      "input": "120 kWh",
+      "working": "120 x 0.675 = 81",
+      "expectedKg": 81,
+      "actualKg": 81,
+      "differenceKg": 0,
+      "pass": true,
+      "error": null
+    },
+    {
+      "id": "V08",
+      "type": "activity",
+      "factorId": "electricity_kwh",
+      "factorUsed": "electricity_kwh@v2 = 0.675 kg/kWh",
+      "source": "CEA v22.0 (unit conversion Wh -> kWh)",
+      "input": "2500 Wh",
+      "working": "2500 Wh = 2.5 kWh; 2.5 x 0.675 = 1.6875",
+      "expectedKg": 1.6875,
+      "actualKg": 1.688,
+      "differenceKg": 0.0005,
+      "pass": true,
+      "error": null
+    },
+    {
+      "id": "V09",
+      "type": "activity",
+      "factorId": "auto_rickshaw_cng_km",
+      "factorUsed": "auto_rickshaw_cng_km@v1 = 0.10768 kg/km",
+      "source": "India GHG Program Road 2015, Sec 5.2.1 p.26 (CNG)",
+      "input": "10 km",
+      "working": "10 x 0.10768 = 1.0768",
+      "expectedKg": 1.0768,
+      "actualKg": 1.077,
+      "differenceKg": 0.0002,
+      "pass": true,
+      "error": null
+    },
+    {
+      "id": "V10",
+      "type": "activity",
+      "factorId": "food_rice_kg",
+      "factorUsed": "food_rice_kg@v1 = 4.45 kg/kg",
+      "source": "Poore & Nemecek 2018 via OWID, row Rice",
+      "input": "0.5 kg",
+      "working": "0.5 x 4.45 = 2.225",
+      "expectedKg": 2.225,
+      "actualKg": 2.225,
+      "differenceKg": 0,
+      "pass": true,
+      "error": null
+    },
+    {
+      "id": "V11",
+      "type": "activity",
+      "factorId": "food_lamb_kg",
+      "factorUsed": "food_lamb_kg@v1 = 39.72 kg/kg",
+      "source": "Poore & Nemecek 2018 via OWID, row Lamb & Mutton (unit conversion g -> kg)",
+      "input": "200 g",
+      "working": "200 g = 0.2 kg; 0.2 x 39.72 = 7.944",
+      "expectedKg": 7.944,
+      "actualKg": 7.944,
+      "differenceKg": 0,
+      "pass": true,
+      "error": null
+    },
+    {
+      "id": "V12",
+      "type": "activity",
+      "factorId": "meal_vegetarian",
+      "factorUsed": "meal_vegetarian@v2 = 1.1515 kg/meal",
+      "source": "Recipe: rice 0.15 kg (4.45), pulses 0.05 kg (1.79), vegetables 0.15 kg (0.53), milk 0.10 kg (3.15), Poore & Nemecek via OWID",
+      "input": "1 meal",
+      "working": "0.6675 + 0.0895 + 0.0795 + 0.315 = 1.1515",
+      "expectedKg": 1.1515,
+      "actualKg": 1.152,
+      "differenceKg": 0.0005,
+      "pass": true,
+      "error": null
+    },
+    {
+      "id": "V13",
+      "type": "activity",
+      "factorId": "avoided_bus_vs_car_km",
+      "factorUsed": "avoided_bus_vs_car_km@derived(car_petrol_km@v2,bus_km@v2) = 0.124839 kg/km",
+      "source": "Derived: car 0.140 (vehicle-km, occupancy 1) - bus 0.015161 (passenger-km)",
+      "input": "10 km",
+      "working": "10 x (0.140 - 0.015161) = 1.24839",
+      "expectedKg": 1.24839,
+      "actualKg": 1.248,
+      "differenceKg": -0.00039,
+      "pass": true,
+      "error": null
+    },
+    {
+      "id": "V14",
+      "type": "scenario",
+      "factorId": "car_petrol_km vs bus_km",
+      "factorUsed": "car_petrol_km@v2 vs bus_km@v2",
+      "source": "Car 0.140 vs bus 0.015161 (India GHG Program)",
+      "input": "{\"baselineFactorId\":\"car_petrol_km\",\"alternativeFactorId\":\"bus_km\",\"quantity\":10,\"frequencyPerMonth\":20,\"months\":3}",
+      "working": "monthly baseline 10 x 0.140 x 20 = 28; alternative 10 x 0.015161 x 20 = 3.0322; (28 - 3.0322) x 3 = 74.9034",
+      "expectedKg": 74.9034,
+      "actualKg": 74.903,
+      "differenceKg": -0.0004,
+      "pass": true,
+      "error": null
+    },
+    {
+      "id": "V15",
+      "type": "scenario",
+      "factorId": "car_petrol_km vs car_petrol_km",
+      "factorUsed": "car_petrol_km@v2 vs car_petrol_km@v2",
+      "source": "Car pooling: occupancy 2 halves per-person vehicle-km emissions",
+      "input": "{\"baselineFactorId\":\"car_petrol_km\",\"alternativeFactorId\":\"car_petrol_km\",\"quantity\":10,\"frequencyPerMonth\":20,\"months\":2,\"alternativeOccupancy\":2}",
+      "working": "baseline 10 x 0.140 x 20 = 28/month; pooled 14/month; difference 14 x 2 = 28",
+      "expectedKg": 28,
+      "actualKg": 28,
+      "differenceKg": 0,
+      "pass": true,
+      "error": null
+    }
+  ],
+  "foodSnapshotChecks": [
+    {
+      "factorId": "food_rice_kg",
+      "entity": "Rice",
+      "catalog": 4.45,
+      "csv": 4.45,
+      "pass": true
+    },
+    {
+      "factorId": "food_wheat_kg",
+      "entity": "Wheat & Rye",
+      "catalog": 1.57,
+      "csv": 1.57,
+      "pass": true
+    },
+    {
+      "factorId": "food_pulses_kg",
+      "entity": "Other Pulses",
+      "catalog": 1.79,
+      "csv": 1.79,
+      "pass": true
+    },
+    {
+      "factorId": "food_vegetables_kg",
+      "entity": "Other Vegetables",
+      "catalog": 0.53,
+      "csv": 0.53,
+      "pass": true
+    },
+    {
+      "factorId": "food_milk_kg",
+      "entity": "Milk",
+      "catalog": 3.15,
+      "csv": 3.15,
+      "pass": true
+    },
+    {
+      "factorId": "food_cheese_kg",
+      "entity": "Cheese",
+      "catalog": 23.88,
+      "csv": 23.88,
+      "pass": true
+    },
+    {
+      "factorId": "food_eggs_kg",
+      "entity": "Eggs",
+      "catalog": 4.67,
+      "csv": 4.67,
+      "pass": true
+    },
+    {
+      "factorId": "food_poultry_kg",
+      "entity": "Poultry Meat",
+      "catalog": 9.87,
+      "csv": 9.87,
+      "pass": true
+    },
+    {
+      "factorId": "food_lamb_kg",
+      "entity": "Lamb & Mutton",
+      "catalog": 39.72,
+      "csv": 39.72,
+      "pass": true
+    },
+    {
+      "factorId": "food_beef_kg",
+      "entity": "Beef (beef herd)",
+      "catalog": 99.48,
+      "csv": 99.48,
+      "pass": true
+    },
+    {
+      "factorId": "food_fish_farmed_kg",
+      "entity": "Fish (farmed)",
+      "catalog": 13.63,
+      "csv": 13.63,
+      "pass": true
+    },
+    {
+      "factorId": "food_tofu_kg",
+      "entity": "Tofu",
+      "catalog": 3.16,
+      "csv": 3.16,
+      "pass": true
+    },
+    {
+      "factorId": "food_potatoes_kg",
+      "entity": "Potatoes",
+      "catalog": 0.46,
+      "csv": 0.46,
+      "pass": true
+    },
+    {
+      "factorId": "food_bananas_kg",
+      "entity": "Bananas",
+      "catalog": 0.86,
+      "csv": 0.86,
+      "pass": true
+    },
+    {
+      "factorId": "food_pork_kg",
+      "entity": "Pig Meat",
+      "catalog": 12.31,
+      "csv": 12.31,
+      "pass": true
+    }
+  ]
+}

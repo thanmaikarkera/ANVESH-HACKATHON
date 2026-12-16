@@ -1,5 +1,6 @@
 import { badRequest } from './errors.js';
 import { getFactor } from './factors.js';
+import { toCanonical, supportedUnits } from './units.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_QTY = 100000;
@@ -30,11 +31,6 @@ function fail(message, errors) {
   if (errors.length) throw badRequest(message, errors);
 }
 
-export function requireProfileId(v) {
-  if (typeof v !== 'string' || v.trim() === '') throw badRequest('profileId is required', [{ field: 'profileId', message: 'profileId is required' }]);
-  return v.trim();
-}
-
 export function validateProfile(body) {
   const errors = [];
   const name = str(body?.name, 'name', 80, errors);
@@ -49,14 +45,17 @@ function quantityError(q) {
 
 export function validateActivity(body) {
   const errors = [];
-  if (typeof body?.profileId !== 'string' || !body.profileId.trim()) errors.push({ field: 'profileId', message: 'profileId is required' });
-  if (typeof body?.factorId !== 'string' || !getFactor(body.factorId)) errors.push({ field: 'factorId', message: 'factorId must be an id from GET /api/factors' });
+  if (body?.profileId !== undefined && (typeof body.profileId !== 'string' || !body.profileId.trim())) errors.push({ field: 'profileId', message: 'profileId must be a non-empty string' });
+  const factor = typeof body?.factorId === 'string' ? getFactor(body.factorId) : undefined;
+  if (!factor) errors.push({ field: 'factorId', message: 'factorId must be an id from GET /api/factors' });
   if (quantityError(body?.quantity)) errors.push({ field: 'quantity', message: `quantity must be a finite number greater than 0 and at most ${MAX_QTY}` });
+  if (body?.unit !== undefined && factor && toCanonical(1, body.unit, factor.unit) === null) errors.push({ field: 'unit', message: `unit must be one of ${supportedUnits(factor.unit).join(', ')}` });
   if (!isValidDate(body?.date)) errors.push({ field: 'date', message: 'date must be a valid YYYY-MM-DD calendar date' });
   const note = body?.note ?? null;
   if (note !== null && (typeof note !== 'string' || note.length > 280)) errors.push({ field: 'note', message: 'note must be a string of at most 280 characters' });
+  if (body?.clientRequestId !== undefined && (typeof body.clientRequestId !== 'string' || body.clientRequestId.length > 100)) errors.push({ field: 'clientRequestId', message: 'string up to 100 characters' });
   fail('Invalid activity', errors);
-  return { profileId: body.profileId.trim(), factorId: body.factorId, quantity: body.quantity, date: body.date, note };
+  return { profileId: body.profileId?.trim(), factorId: body.factorId, quantity: body.quantity, unit: body.unit, date: body.date, note, clientRequestId: body.clientRequestId };
 }
 
 export function validateCalculate(body) {

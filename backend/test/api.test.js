@@ -74,7 +74,7 @@ test('log, list, summarize and delete activities', async () => {
   const { body: other } = await s.req('POST', '/api/profile', { name: 'B', city: 'Pune' });
   const a1 = await s.req('POST', '/api/activities', { profileId: p.id, factorId: 'car_petrol_km', quantity: 10, date: D1 });
   assert.equal(a1.status, 201);
-  assert.equal(a1.body.kgCO2e, 1.627);
+  assert.equal(a1.body.kgCO2e, 1.4); // 10 x 0.140 (India GHG Program)
   assert.equal(a1.body.kind, 'emitted');
   for (const k of ['id', 'profileId', 'factorId', 'label', 'category', 'kind', 'quantity', 'unit', 'kgCO2e', 'date', 'source', 'assumptions']) assert.ok(k in a1.body, k);
   await s.req('POST', '/api/activities', { profileId: p.id, factorId: 'electricity_kwh', quantity: 5, date: D2 });
@@ -87,12 +87,12 @@ test('log, list, summarize and delete activities', async () => {
   assert.equal(onlyD2.body.activities.length, 2);
 
   const sum = await s.req('GET', `/api/summary?profileId=${p.id}&from=${D1}&to=${D2}`);
-  assert.equal(sum.body.emittedKg, 5.262);
-  assert.equal(sum.body.avoidedKg, 0.651);
+  assert.equal(sum.body.emittedKg, 4.775); // 1.4 + 5 x 0.675
+  assert.equal(sum.body.avoidedKg, 0.56); // 4 x (0.140 - 0)
   assert.equal(sum.body.removedKg, 0);
   assert.deepEqual(sum.body.daily, [
-    { date: D1, emittedKg: 1.627, avoidedKg: 0, removedKg: 0 },
-    { date: D2, emittedKg: 3.635, avoidedKg: 0.651, removedKg: 0 },
+    { date: D1, emittedKg: 1.4, avoidedKg: 0, removedKg: 0 },
+    { date: D2, emittedKg: 3.375, avoidedKg: 0.56, removedKg: 0 },
   ]);
 
   // Another profile cannot delete this activity.
@@ -101,7 +101,7 @@ test('log, list, summarize and delete activities', async () => {
   assert.deepEqual(del.body, { ok: true });
   assert.equal((await s.req('DELETE', `/api/activities/${a1.body.id}?profileId=${p.id}`)).status, 404);
   const after = await s.req('GET', `/api/summary?profileId=${p.id}&from=${D1}&to=${D2}`);
-  assert.equal(after.body.emittedKg, 3.635);
+  assert.equal(after.body.emittedKg, 3.375);
 
   const badRange = await s.req('GET', `/api/summary?profileId=${p.id}&from=${D2}&to=${D1}`);
   assert.equal(badRange.status, 400);
@@ -113,8 +113,8 @@ test('calculate preview does not store anything', async () => {
   const { body: p } = await s.req('POST', '/api/profile', { name: 'A', city: 'Mysuru' });
   const r = await s.req('POST', '/api/calculate', { activities: [{ factorId: 'car_petrol_km', quantity: 10 }, { factorId: 'avoided_solar_kwh', quantity: 2 }] });
   assert.equal(r.status, 200);
-  assert.equal(r.body.emittedKg, 1.627);
-  assert.equal(r.body.avoidedKg, 1.454);
+  assert.equal(r.body.emittedKg, 1.4);
+  assert.equal(r.body.avoidedKg, 1.35); // 2 x 0.675
   assert.equal((await s.req('POST', '/api/calculate', { activities: [] })).status, 400);
   const list = await s.req('GET', `/api/activities?profileId=${p.id}`);
   assert.equal(list.body.activities.length, 0);
@@ -133,7 +133,7 @@ test('activities persist after a server restart', async () => {
   assert.equal((await s.req('GET', `/api/profile/${p.id}`)).body.name, 'A');
   const list = await s.req('GET', `/api/activities?profileId=${p.id}`);
   assert.equal(list.body.activities.length, 1);
-  assert.equal(list.body.activities[0].kgCO2e, 1.246);
+  assert.equal(list.body.activities[0].kgCO2e, 0.182); // 12 x 0.015161
   await s.stop();
   fs.rmSync(dir, { recursive: true, force: true });
 });

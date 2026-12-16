@@ -1,5 +1,6 @@
 // Optional AI recommendations via Groq or Gemini.
-// Only aggregate numbers and a coarse location are sent: never the user's name.
+// Only aggregate numbers, deterministic candidates and a coarse location are
+// sent: never the user's name.
 // Output is validated; any failure falls back to deterministic tips.
 
 const DEFAULT_TIMEOUT_MS = 8000;
@@ -13,23 +14,25 @@ export function pickProvider(env = process.env) {
   return groq || gemini;
 }
 
-export function buildPrompt({ city, from, to, summary }) {
+export function buildPrompt({ city, from, to, summary, candidates }) {
   const data = {
     location: city,
     period: { from, to },
-    totalsKgCO2e: { emitted: summary.emittedKg, avoided: summary.avoidedKg, removed: summary.removedKg },
+    totalsKg: { emitted: summary.emittedKg, avoided: summary.avoidedKg, removed: summary.removedKg },
     byCategory: summary.byCategory,
+    candidates: candidates.map((c) => ({ candidateId: c.id, title: c.title, action: c.action, estimatedImpactKg: c.estimatedImpactKg, constraints: c.constraints })),
   };
   return [
-    'You are a concise climate coach. Using ONLY the data below, give 3 practical, specific recommendations to lower this person\'s carbon footprint.',
-    'Do not invent numbers or totals. Do not claim offsets make anyone carbon neutral. Avoided emissions are estimated savings, not removals.',
-    'Reply with JSON only, exactly: {"recommendations":[{"title":"...","action":"...","reason":"..."}]}',
+    'You are a concise climate coach. Choose up to 3 of the CANDIDATES below that best fit this person and rewrite them in friendly, specific language.',
+    'You MUST use only the given candidateId values. Do not invent numbers, emission factors, routes or totals; numbers are attached by the server.',
+    'Do not claim offsets make anyone carbon neutral. Avoided emissions are estimated savings, not removals.',
+    'Reply with JSON only, exactly: {"recommendations":[{"candidateId":"c1","title":"...","action":"...","reason":"..."}]}',
     'Keep title under 60 characters, action and reason under 200 characters each.',
     `DATA: ${JSON.stringify(data)}`,
   ].join('\n');
 }
 
-export function parseRecommendations(text) {
+export function parseRecommendations(text, candidates = null) {
   if (typeof text !== 'string') throw new Error('empty response');
   const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
   const start = cleaned.indexOf('{');
@@ -38,15 +41,24 @@ export function parseRecommendations(text) {
   const obj = JSON.parse(cleaned.slice(start, end + 1));
   const list = obj?.recommendations;
   if (!Array.isArray(list) || list.length === 0) throw new Error('recommendations missing');
-  const out = list.slice(0, 5).map((r) => {
+  const byId = candidates ? new Map(candidates.map((c) => [c.id, c])) : null;
+  const seen = new Set();
+  return list.slice(0, 5).map((r) => {
     const item = {};
     for (const [k, max] of [['title', 80], ['action', 300], ['reason', 300]]) {
       if (typeof r?.[k] !== 'string' || !r[k].trim()) throw new Error(`recommendation.${k} missing`);
       item[k] = r[k].trim().slice(0, max);
     }
+    if (byId) {
+      const c = byId.get(r.candidateId);
+      if (!c) throw new Error(`unknown candidateId ${r.candidateId}`);
+      if (seen.has(c.id)) throw new Error('duplicate candidateId');
+      seen.add(c.id);
+      // Numbers and references always come from the deterministic candidate.
+      Object.assign(item, { source: 'ai', candidateId: c.id, suggestedActivity: c.suggestedActivity, estimatedImpactKg: c.estimatedImpactKg, impactType: c.impactType ?? null, impactPeriod: c.impactPeriod, constraints: c.constraints, references: c.references });
+    }
     return item;
   });
-  return out;
 }
 
 async function callGroq(p, prompt, signal, fetchImpl) {
@@ -111,7 +123,7 @@ export async function aiRecommendations(input, { env = process.env, fetchImpl = 
     throw codedError('NETWORK_ERROR', err?.message || 'network error');
   }
   try {
-    return { provider: p.name, model: p.model, recommendations: parseRecommendations(text) };
+    return { provider: p.name, model: p.model, recommendations: parseRecommendations(text, input.candidates ?? null) };
   } catch (err) {
     throw codedError('INVALID_RESPONSE', err.message);
   }
